@@ -2,6 +2,14 @@
 
 给 DSH agent 的**会话管理**工具：改名（`session_rename`）与归档（`session_archive`），**走 Host 现有服务**（与 GUI 同一写入路径），不手改投影缓存/会话日志。
 
+## 安装
+
+```bash
+dsh plugin install_bundle --target npm:@fubai-fenzhi/dsh-session-admin
+```
+
+> 注意：npm 上的 `dsh-session-admin` 是**别人的包**（Jemius/dsh-session-manager），同名不同物，勿装；认准 scoped 名 `@fubai-fenzhi/dsh-session-admin`。
+
 ## 工具
 
 ### session_rename
