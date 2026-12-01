@@ -1,0 +1,43 @@
+{
+  "name": "dsh-session-admin",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "description": "会话管理：给 agent 提供 session_rename / session_archive / session_team_enable 三个工具，走 Host 会话服务（与 GUI 同一写入路径），带审计与回滚。",
+  "license": "MIT",
+  "author": "fubai-fenzhi",
+  "homepage": "https://github.com/fubai-fenzhi/dsh-session-admin#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fubai-fenzhi/dsh-session-admin.git"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "session",
+    "archive",
+    "rename"
+  ],
+  "engines": {
+    "node": ">=18",
+    "dsh": ">=0.2.1-rc.3"
+  },
+  "scripts": {
+    "test": "node test/admin.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ]
+}
