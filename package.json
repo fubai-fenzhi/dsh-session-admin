@@ -1,5 +1,5 @@
 {
-  "name": "dsh-session-admin",
+  "name": "@fubai-fenzhi/dsh-session-admin",
   "version": "0.1.0",
   "type": "module",
   "main": "lib/index.js",
