@@ -40,6 +40,15 @@ dsh plugin install_bundle --target npm:@fubai-fenzhi/dsh-session-admin
 - 把 `team/mode` 写入当前 root 的会话日志；不需要 UI 开关
 - 错误：`E_SERVICE_UNAVAILABLE` / `E_NOT_ROOT` / `E_TEAM_ENABLE_FAILED`
 
+### session_sweep
+```json
+{ "dryRun": true, "minIdleMinutes": 10 }
+```
+- 清僵尸会话：**默认 dryRun**（只列 candidates，不动）；`dryRun:false` 才归档
+- 判定写死：**调用瞬间现读名册** → 排除已归档、名册绑定、调用者自己、拿不到活动时间的会话；空闲 ≥ `minIdleMinutes`（低于 10 按 10）
+- 每次最多归档 20 个，超了只报不删；`dryRun:false` 受 `allowedActors` 限制
+- 每归档一个写一行审计：`action=sweep_archive`（actor、actorId、target、before title hash、result）
+
 ## 配置（cordis.patch.yml）
 
 | 键 | 默认 | 说明 |
