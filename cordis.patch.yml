@@ -1,6 +1,6 @@
 - insert:
     - id: session-admin
-      name: dsh-session-admin
+      name: '@fubai-fenzhi/dsh-session-admin'
       config:
         auditFile: ''
         maxTitleBytes: 120
