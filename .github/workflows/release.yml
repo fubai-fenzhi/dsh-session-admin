@@ -79,5 +79,4 @@ jobs:
 
       - name: Publish with provenance
         if: steps.published.outputs.skip != 'true'
-        run: __PUBLISH_CMD__ --provenance --access public --ignore-scripts
-__NODE_AUTH_ENV__
+        run: npm stage publish --provenance --access public --ignore-scripts
