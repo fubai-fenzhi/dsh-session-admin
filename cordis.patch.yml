@@ -1,0 +1,8 @@
+- insert:
+    - id: session-admin
+      name: dsh-session-admin
+      config:
+        auditFile: ''
+        maxTitleBytes: 120
+        allowedActors: []
+        rosterFile: ''
