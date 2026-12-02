@@ -49,6 +49,16 @@ dsh plugin install_bundle --target npm:@fubai-fenzhi/dsh-session-admin
 - 每次最多归档 20 个，超了只报不删；`dryRun:false` 受 `allowedActors` 限制
 - 每归档一个写一行审计：`action=sweep_archive`（actor、actorId、target、before title hash、result）
 
+### session_pin
+```json
+{ "sessionId": "session-…", "unpin": false, "syncRoster": false, "dryRun": false }
+```
+- 不传参 = 给**当前会话**置顶；`unpin:true` 取消置顶
+- `syncRoster:true`：按名册把**每个成员当前绑定会话**置顶，并取消已不属于任何人的旧会话置顶
+- `dryRun:true` 只列计划不写
+- 走 Host `workspaceController.pinSession/unpinSession`（Remote 服务，不直接改 workspace 存储文件）；置顶状态在 `~/.dsh/storages/workspace.json` 的 `global.pinnedSessionIds`
+- 审计：`pin` / `unpin` 两动作
+
 ## 配置（cordis.patch.yml）
 
 | 键 | 默认 | 说明 |
