@@ -244,3 +244,60 @@ test('session_sweep caps archives at 20 and audits each', async () => {
   assert.equal(lines.length, 20);
   assert.ok(lines.every((line) => JSON.parse(line).action === 'sweep_archive'));
 });
+
+function makePinCtx(pinned = []) {
+  const calls = { pins: [], unpins: [] };
+  const storeFile = join(tmpdir(), 'sa-pin-store.json');
+  writeFileSync(storeFile, JSON.stringify({ global: { pinnedSessionIds: pinned } }), 'utf8');
+  return {
+    calls,
+    storeFile,
+    get: (key) => (key === 'workspaceController' ? {
+      pinSession: async (req) => { calls.pins.push(req.sessionId); },
+      unpinSession: async (req) => { calls.unpins.push(req.sessionId); },
+    } : key === 'agents' ? { currentInitiator: () => ({ id: 's1', name: ACTOR }) } : undefined),
+    agents: { currentInitiator: () => ({ id: 's1', name: ACTOR }) },
+  };
+}
+
+function loadPin(ctx, overrides = {}) {
+  return loadAndGet(ctx, 'session_pin', { workspaceStoreFile: ctx.storeFile, ...overrides });
+}
+
+test('session_pin dry-run only lists the plan', async () => {
+  const ctx = makePinCtx(['old']);
+  const result = await loadPin(ctx).execute({ syncRoster: true, dryRun: true });
+  assert.equal(result.dryRun, true);
+  assert.deepEqual(ctx.calls.pins, []);
+  assert.deepEqual(ctx.calls.unpins, []);
+  assert.equal(result.pinned[0], 'old');
+});
+
+test('session_pin without args pins the calling session', async () => {
+  const ctx = makePinCtx([]);
+  const result = await loadPin(ctx).execute({});
+  assert.deepEqual(result.pins, ['s1']);
+  assert.deepEqual(ctx.calls.pins, ['s1']);
+});
+
+test('session_pin syncRoster pins bound sessions and unpins stale ones', async () => {
+  const ctx = makePinCtx(['old-stale']);
+  const rosterFile = join(tmpdir(), 'sa-pin-roster.json');
+  writeFileSync(rosterFile, JSON.stringify({ members: [{ name: 'A', sessionId: 'b1' }, { name: 'B', sessionId: 'b2' }] }), 'utf8');
+  const result = await loadPin(ctx, { rosterFile }).execute({ syncRoster: true });
+  assert.deepEqual(result.pins.sort(), ['b1', 'b2']);
+  assert.deepEqual(result.unpins, ['old-stale']);
+  assert.deepEqual(ctx.calls.unpins, ['old-stale']);
+});
+
+test('session_pin audit records pin and unpin actions', async () => {
+  const ctx = makePinCtx(['stale']);
+  const auditFile = join(tmpdir(), 'sa-pin-audit.jsonl');
+  rmSync(auditFile, { force: true });
+  const rosterFile = join(tmpdir(), 'sa-pin-roster2.json');
+  writeFileSync(rosterFile, JSON.stringify({ members: [{ name: 'A', sessionId: 'b1' }] }), 'utf8');
+  await loadPin(ctx, { rosterFile, auditFile }).execute({ syncRoster: true });
+  const { readFileSync } = await import('node:fs');
+  const actions = readFileSync(auditFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).action).sort();
+  assert.deepEqual(actions, ['pin', 'unpin']);
+});
