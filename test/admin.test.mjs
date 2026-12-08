@@ -96,7 +96,7 @@ test('rename self succeeds with schema-only output', async () => {
   const rename = loadAndGet(ctx, 'session_rename');
   const result = await rename.execute({ sessionId: 'self', title: '新标题' });
   assert.equal(result.ok, true);
-  const allowed = new Set(['ok', 'sessionId', 'title', 'eventSeq', 'changed', 'offline', 'path']);
+  const allowed = new Set(['ok', 'sessionId', 'title', 'eventSeq', 'changed', 'offline', 'path', 'backup']);
   for (const key of Object.keys(result)) assert.ok(allowed.has(key), 'undeclared ' + key);
   assert.equal(ctx.calls.rename[0].id, 's1');
 });
@@ -336,8 +336,12 @@ test('session_rename falls back to offline log append for a closed session', asy
   const event = JSON.stringify({ type: 'turn/start', seq: 1, time: 2, data: { turn: 1 } }) + '\n';
   writeFileSync(file, Buffer.concat([zstdCompressSync(Buffer.from(header, 'utf8')), zstdCompressSync(Buffer.from(event, 'utf8'))]));
   const ctx = makeCtx();
-  const rename = loadAndGet(ctx, 'session_rename', { sessionsRoot: root });
+  const backupsDir = mkdtempSync(join(tmpdir(), 'sa-backups-'));
+  const before = readFileSync(file);
+  const rename = loadAndGet(ctx, 'session_rename', { sessionsRoot: root, backupsDir });
   const result = await rename.execute({ sessionId: 'closed-1', title: '离线改名测试' });
+  assert.equal(result.backup.startsWith(backupsDir), true);
+  assert.deepEqual(readFileSync(result.backup), before, '备份必须是追加前字节');
   assert.equal(result.ok, true);
   assert.equal(result.offline, true);
   assert.equal(result.title, '离线改名测试');
