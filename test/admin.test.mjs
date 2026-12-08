@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { zstdCompressSync, zstdDecompressSync } from 'node:zlib';
 
 import { apply, normalizeTitle, titleDigest } from '../lib/index.js';
 
@@ -95,7 +96,7 @@ test('rename self succeeds with schema-only output', async () => {
   const rename = loadAndGet(ctx, 'session_rename');
   const result = await rename.execute({ sessionId: 'self', title: '新标题' });
   assert.equal(result.ok, true);
-  const allowed = new Set(['ok', 'sessionId', 'title', 'eventSeq', 'changed']);
+  const allowed = new Set(['ok', 'sessionId', 'title', 'eventSeq', 'changed', 'offline', 'path']);
   for (const key of Object.keys(result)) assert.ok(allowed.has(key), 'undeclared ' + key);
   assert.equal(ctx.calls.rename[0].id, 's1');
 });
@@ -300,4 +301,55 @@ test('session_pin audit records pin and unpin actions', async () => {
   const { readFileSync } = await import('node:fs');
   const actions = readFileSync(auditFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).action).sort();
   assert.deepEqual(actions, ['pin', 'unpin']);
+});
+
+test('session_order sets pinned order in one call', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sa-order-'));
+  const storeFile = join(dir, 'store.json');
+  const pinned = ['x', 'y'];
+  writeFileSync(storeFile, JSON.stringify({ global: { pinnedSessionIds: pinned } }), 'utf8');
+  const calls = { pins: [], unpins: [] };
+  const ctx = {
+    calls,
+    get: (key) => (key === 'workspaceController' ? {
+      pinSession: async ({ sessionId }) => { pinned.unshift(sessionId); calls.pins.push(sessionId); writeFileSync(storeFile, JSON.stringify({ global: { pinnedSessionIds: pinned } }), 'utf8'); },
+      unpinSession: async ({ sessionId }) => { const i = pinned.indexOf(sessionId); if (i >= 0) pinned.splice(i, 1); calls.unpins.push(sessionId); writeFileSync(storeFile, JSON.stringify({ global: { pinnedSessionIds: pinned } }), 'utf8'); },
+    } : key === 'agents' ? { currentInitiator: () => ({ id: 's1', name: ACTOR }) } : undefined),
+  };
+  const order = loadAndGet(ctx, 'session_order', { workspaceStoreFile: storeFile });
+  const desired = ['01', '02', '03', '04'];
+  const dry = await order.execute({ sessionIds: desired, dryRun: true });
+  assert.equal(dry.dryRun, true);
+  assert.deepEqual(dry.planned, desired);
+  const result = await order.execute({ sessionIds: desired });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.pinned, desired);
+  assert.equal(calls.pins.length, desired.length);
+});
+
+test('session_rename falls back to offline log append for a closed session', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'sa-sessions-'));
+  const dir = join(root, 'ws', 'closed-1');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, 'session.v4.jsonl.zstd');
+  const header = JSON.stringify({ type: 'session', version: 4, id: 'closed-1', createdAt: 1, cwd: 'X:/w' }) + '\n';
+  const event = JSON.stringify({ type: 'turn/start', seq: 1, time: 2, data: { turn: 1 } }) + '\n';
+  writeFileSync(file, Buffer.concat([zstdCompressSync(Buffer.from(header, 'utf8')), zstdCompressSync(Buffer.from(event, 'utf8'))]));
+  const ctx = makeCtx();
+  const rename = loadAndGet(ctx, 'session_rename', { sessionsRoot: root });
+  const result = await rename.execute({ sessionId: 'closed-1', title: '离线改名测试' });
+  assert.equal(result.ok, true);
+  assert.equal(result.offline, true);
+  assert.equal(result.title, '离线改名测试');
+  const frames = [];
+  const buf = readFileSync(file);
+  const magic = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
+  const offs = [];
+  for (let i = 0; i + 4 <= buf.length; i += 1) if (buf[i] === 0x28 && buf.subarray(i, i + 4).equals(magic)) offs.push(i);
+  for (let i = 0; i < offs.length; i += 1) frames.push(zstdDecompressSync(buf.subarray(offs[i], offs[i + 1] ?? buf.length)).toString('utf8'));
+  const rows = frames.join('').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  const titleRow = rows.find((row) => row.type === 'session/title');
+  assert.equal(titleRow.data.title, '离线改名测试');
+  assert.equal(titleRow.data.source.kind, 'user');
+  assert.ok(titleRow.seq > 1);
 });
