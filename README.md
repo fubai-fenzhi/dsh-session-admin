@@ -2,9 +2,9 @@
 
 ## 最近更新
 
+- **0.4.1** · 2026-12-09 · 离线改名自动备份：追加 session/title 前把会话日志复制到 `coordination/backups/`（可用 `backupsDir` 覆盖），返回值带 `backup` 路径；不再靠人 cp
 - **0.4.0** · 2026-12-09 · 新增 session_order（一次设置完整置顶顺序）；session_rename 支持关闭会话离线改名（直接向会话日志追加 session/title 事件，与 GUI 同路径）
 - **0.3.0** · 2026-12-01 · 五工具（rename/archive/team/sweep/pin）；审计与回滚接口
-- **0.2.0** · 2026-11-30 · 会话归档/改名/团队开关/清扫
 
 给 DSH agent 的**会话管理**工具：改名（`session_rename`）与归档（`session_archive`），**走 Host 现有服务**（与 GUI 同一写入路径），不手改投影缓存/会话日志。
 
